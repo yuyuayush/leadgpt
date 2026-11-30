@@ -1,0 +1,14 @@
+[
+  {
+    "stepNumber": 1,
+    "subject": "Quick question about {{company}}",
+    "body": "Hi {{firstName}},\n\nI noticed your work as {{title}} at {{company}} and wanted to share how ChronoTask streamlines outreach.\n\nBest,\nChronoTask Team",
+    "delayAfterPreviousMinutes": 0
+  },
+  {
+    "stepNumber": 2,
+    "subject": "Re: Quick question about {{company}}",
+    "body": "Hi {{firstName}},\n\nJust following up on my previous note in case it got buried.\n\nWould you be open to a quick 10-minute chat this week?\n\nBest,\nChronoTask Team",
+    "delayAfterPreviousMinutes": 5
+  }
+]

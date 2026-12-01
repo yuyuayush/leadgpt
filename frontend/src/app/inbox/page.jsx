@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail, MoreHorizontal, RefreshCw, Tag } from "lucide-react";
+import { Mail, MoreHorizontal, RefreshCw, Send, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { apiClient } from "@/lib/axios";
@@ -79,6 +79,7 @@ export default function InboxPage() {
   const [campaignFilter, setCampaignFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState(null);
   const [showQuoted, setShowQuoted] = useState(false);
+  const [replyText, setReplyText] = useState("");
   const queryClient = useQueryClient();
 
   const { data: campaigns = [] } = useQuery({
@@ -117,6 +118,46 @@ export default function InboxPage() {
     },
     onError: (err) => {
       toast.error(err.message || "Failed to sync replies from Nylas");
+    },
+  });
+
+  const sendReplyMutation = useMutation({
+    mutationFn: async ({ replyId, body }) => {
+      const res = await apiClient.post(`/api/v1/inbox/${replyId}/reply`, {
+        body,
+      });
+      return res.data;
+    },
+    onSuccess: (res) => {
+      toast.success(
+        res.deliveryMode === "dry_run"
+          ? "Reply simulated (DRY_RUN mode)"
+          : "Reply sent via Nylas!"
+      );
+      setReplyText("");
+      queryClient.invalidateQueries({ queryKey: ["inbox"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: (err) => {
+      toast.error(err.message || "Failed to send reply");
+    },
+  });
+
+  const updateClassificationMutation = useMutation({
+    mutationFn: async ({ replyId, classification }) => {
+      const res = await apiClient.patch(
+        `/api/v1/inbox/${replyId}/classification`,
+        { classification }
+      );
+      return res.data;
+    },
+    onSuccess: (res) => {
+      toast.success(`Updated classification to ${res.classification}`);
+      queryClient.invalidateQueries({ queryKey: ["inbox"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: (err) => {
+      toast.error(err.message || "Failed to update classification");
     },
   });
 
@@ -197,7 +238,9 @@ export default function InboxPage() {
         <div className="rounded-2xl bg-white border border-stone-200/70 p-12 text-center space-y-2">
           <Mail className="h-8 w-8 text-stone-300 mx-auto" />
           <p className="text-sm font-medium text-stone-700">
-            No matched campaign replies yet
+            {filter === "ALL"
+              ? "No matched campaign replies yet"
+              : `No ${filter} replies found`}
           </p>
           <p className="text-xs text-stone-500">
             When a prospect replies to one of your campaigns, it will appear
@@ -275,6 +318,24 @@ export default function InboxPage() {
                   </h2>
                   <div className="flex flex-wrap items-center gap-2">
                     <ClassificationBadge label={activeReply.classification} />
+                    <select
+                      aria-label="Change reply classification"
+                      value={activeReply.classification || "OTHER"}
+                      disabled={updateClassificationMutation.isPending}
+                      onChange={(e) =>
+                        updateClassificationMutation.mutate({
+                          replyId: activeReply.id,
+                          classification: e.target.value,
+                        })
+                      }
+                      className="rounded-md border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-medium text-stone-700 cursor-pointer disabled:opacity-60"
+                    >
+                      {CLASSIFICATIONS.filter((c) => c !== "ALL").map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
                     {activeReply.campaignId?.name && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
                         <Tag className="h-3 w-3 text-stone-500" />
@@ -343,6 +404,86 @@ export default function InboxPage() {
                   )}
                 </div>
               )}
+
+              {/* Outbound Replies Sent from Leadgpt */}
+              {activeReply.sentReplies?.length > 0 && (
+                <div className="space-y-3 pt-2 border-t border-stone-100">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                    Your Replies
+                  </p>
+                  {activeReply.sentReplies.map((sr) => (
+                    <div
+                      key={sr.id}
+                      className="rounded-xl bg-emerald-50/60 border border-emerald-200/70 p-4 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-emerald-950">
+                          You ({sr.from})
+                        </span>
+                        <span className="text-[11px] text-emerald-700">
+                          {sr.deliveryMode === "dry_run" ? "Simulated • " : ""}
+                          {new Date(sr.sentAt).toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="text-sm text-stone-800 whitespace-pre-line leading-relaxed">
+                        {decodeEntities(
+                          (sr.body || "")
+                            .replace(/<br\s*\/?>/gi, "\n")
+                            .replace(/<[^>]+>/g, "")
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Production Reply Composer */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!replyText.trim()) return;
+                  sendReplyMutation.mutate({
+                    replyId: activeReply.id,
+                    body: replyText.trim(),
+                  });
+                }}
+                className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between text-xs text-stone-500">
+                  <span>
+                    Reply to <strong className="text-stone-800">{activeReply.from}</strong>
+                  </span>
+                  <span>
+                    From: {activeReply.mailboxId?.emailAddress || activeReply.to}
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && replyText.trim()) {
+                      e.preventDefault();
+                      sendReplyMutation.mutate({
+                        replyId: activeReply.id,
+                        body: replyText.trim(),
+                      });
+                    }
+                  }}
+                  placeholder="Write your reply... (Ctrl+Enter to send)"
+                  className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#0f533a]/30 resize-y"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={!replyText.trim() || sendReplyMutation.isPending}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0f533a] hover:bg-[#0c442f] text-white text-xs font-medium px-5 py-2.5 shadow-xs disabled:opacity-50 cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {sendReplyMutation.isPending ? "Sending..." : "Send Reply"}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </div>

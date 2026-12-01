@@ -9,7 +9,9 @@ import {
   CheckCircle2,
   Clock,
   Mail,
+  Pause,
   Play,
+  Square,
   Upload,
   Users,
 } from "lucide-react";
@@ -73,6 +75,59 @@ function CampaignDetailContent() {
     },
   });
 
+  const stopMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post(
+        `/api/v1/campaigns/${campaignId}/stop`
+      );
+      return res.data;
+    },
+    onSuccess: (res) => {
+      toast.success(
+        `Campaign stopped! ${res.cancelledJobsCount} scheduled job(s) cancelled.`
+      );
+      queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (err) => {
+      toast.error(err.message || "Failed to stop campaign");
+    },
+  });
+
+  const pauseMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post(
+        `/api/v1/campaigns/${campaignId}/pause`
+      );
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success("Campaign paused");
+      queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (err) => {
+      toast.error(err.message || "Failed to pause campaign");
+    },
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post(
+        `/api/v1/campaigns/${campaignId}/resume`
+      );
+      return res.data;
+    },
+    onSuccess: (res) => {
+      toast.success(`Campaign resumed! ${res.resumedCount} job(s) scheduled.`);
+      queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (err) => {
+      toast.error(err.message || "Failed to resume campaign");
+    },
+  });
+
   return (
     <DashboardShell
       title={campaign?.name || "Campaign Details"}
@@ -97,18 +152,51 @@ function CampaignDetailContent() {
               Status: {campaign.status}
             </span>
           )}
+          {campaign && campaign.status === "draft" && (
+            <button
+              type="button"
+              disabled={activateMutation.isPending}
+              onClick={() => activateMutation.mutate()}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0f533a] hover:bg-[#0c442f] text-white text-xs font-medium px-5 py-2.5 shadow-xs disabled:opacity-60 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {activateMutation.isPending
+                ? "Activating..."
+                : "Activate Campaign"}
+            </button>
+          )}
+          {campaign && campaign.status === "active" && (
+            <button
+              type="button"
+              disabled={pauseMutation.isPending}
+              onClick={() => pauseMutation.mutate()}
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium px-5 py-2.5 shadow-xs disabled:opacity-60 cursor-pointer"
+            >
+              <Pause className="h-3.5 w-3.5" />
+              {pauseMutation.isPending ? "Pausing..." : "Pause Campaign"}
+            </button>
+          )}
+          {campaign && campaign.status === "paused" && (
+            <button
+              type="button"
+              disabled={resumeMutation.isPending}
+              onClick={() => resumeMutation.mutate()}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0f533a] hover:bg-[#0c442f] text-white text-xs font-medium px-5 py-2.5 shadow-xs disabled:opacity-60 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {resumeMutation.isPending ? "Resuming..." : "Resume Campaign"}
+            </button>
+          )}
           {campaign &&
-            (campaign.status === "draft" || campaign.status === "paused") && (
+            (campaign.status === "active" || campaign.status === "paused") && (
               <button
                 type="button"
-                disabled={activateMutation.isPending}
-                onClick={() => activateMutation.mutate()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0f533a] hover:bg-[#0c442f] text-white text-xs font-medium px-5 py-2.5 shadow-xs disabled:opacity-60 cursor-pointer"
+                disabled={stopMutation.isPending}
+                onClick={() => stopMutation.mutate()}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium px-5 py-2.5 shadow-xs disabled:opacity-60 cursor-pointer"
               >
-                <Play className="h-3.5 w-3.5" />
-                {activateMutation.isPending
-                  ? "Activating..."
-                  : "Activate Campaign"}
+                <Square className="h-3.5 w-3.5" />
+                {stopMutation.isPending ? "Stopping..." : "Stop Campaign"}
               </button>
             )}
         </div>

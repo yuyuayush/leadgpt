@@ -38,7 +38,14 @@ const campaignSchema = z.object({
     .min(2, "At least 2 steps are required"),
 });
 
-const STATUS_TABS = ["ALL", "active", "draft", "paused", "completed"];
+const STATUS_TABS = [
+  "ALL",
+  "active",
+  "draft",
+  "paused",
+  "completed",
+  "cancelled",
+];
 
 function StatusPill({ status }) {
   const styles = {

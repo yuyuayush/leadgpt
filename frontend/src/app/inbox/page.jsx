@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, MoreHorizontal, RefreshCw, Send, Tag } from "lucide-react";
 import { toast } from "sonner";
+import { AiWriteButton } from "@/components/AiWriteButton";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { apiClient } from "@/lib/axios";
 
@@ -449,13 +450,31 @@ export default function InboxPage() {
                 }}
                 className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-3"
               >
-                <div className="flex items-center justify-between text-xs text-stone-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
                   <span>
                     Reply to <strong className="text-stone-800">{activeReply.from}</strong>
                   </span>
-                  <span>
-                    From: {activeReply.mailboxId?.emailAddress || activeReply.to}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span>
+                      From: {activeReply.mailboxId?.emailAddress || activeReply.to}
+                    </span>
+                    <AiWriteButton
+                      mode="reply"
+                      placeholder="e.g. Confirm Thursday 3pm call and ask for invite"
+                      context={{
+                        recipientEmail: activeReply.from,
+                        recipientName: [
+                          activeReply.prospectId?.firstName,
+                          activeReply.prospectId?.lastName,
+                        ]
+                          .filter(Boolean)
+                          .join(" ") || undefined,
+                        originalSubject: activeReply.subject,
+                        originalMessage: activeParsed.latest,
+                      }}
+                      onGenerated={(draft) => setReplyText(draft.body)}
+                    />
+                  </div>
                 </div>
                 <textarea
                   rows={3}

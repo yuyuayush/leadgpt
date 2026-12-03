@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AiWriteButton } from "@/components/AiWriteButton";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { apiClient } from "@/lib/axios";
 
@@ -95,6 +96,7 @@ function CampaignsContent() {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(campaignSchema),
@@ -398,12 +400,29 @@ function CampaignsContent() {
                     key={field.id}
                     className="rounded-xl border border-stone-200 bg-[#faf9f6] overflow-hidden"
                   >
-                    <div className="px-4 py-2.5 bg-white border-b border-stone-100 flex items-center justify-between">
+                    <div className="px-4 py-2.5 bg-white border-b border-stone-100 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#0f533a]">
                         Step {index + 1}
                         {index === 0 ? " (Initial Email)" : " (Follow-up)"}
                       </span>
                       <div className="flex items-center gap-3">
+                        <AiWriteButton
+                          mode="campaign"
+                          placeholder="e.g. Short cold outreach asking for a 15-min demo"
+                          context={{ stepNumber: index + 1 }}
+                          onGenerated={(draft) => {
+                            if (draft.subject) {
+                              setValue(`steps.${index}.subject`, draft.subject, {
+                                shouldValidate: true,
+                                shouldDirty: true,
+                              });
+                            }
+                            setValue(`steps.${index}.body`, draft.body, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            });
+                          }}
+                        />
                         <div className="flex items-center gap-1.5 text-xs text-stone-500">
                           <span>Delay (mins):</span>
                           <input

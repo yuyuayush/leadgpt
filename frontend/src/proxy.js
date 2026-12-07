@@ -31,6 +31,22 @@ function isTokenExpired(token) {
 
 export async function proxy(request) {
   const { pathname, searchParams } = request.nextUrl;
+
+  // When frontend (e.g. Vercel) and backend are on different domains, HttpOnly
+  // auth cookies belong to the backend domain and are invisible to this proxy.
+  // Let DashboardShell enforce auth via /api/v1/auth/me (withCredentials).
+  let isCrossOriginApi = false;
+  try {
+    isCrossOriginApi =
+      new URL(API_BASE_URL).hostname !== request.nextUrl.hostname;
+  } catch {
+    isCrossOriginApi = false;
+  }
+
+  if (isCrossOriginApi) {
+    return NextResponse.next();
+  }
+
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 

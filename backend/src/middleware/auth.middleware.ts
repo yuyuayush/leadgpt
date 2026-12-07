@@ -4,22 +4,37 @@ import { env } from "../config/env";
 import { UserStatus } from "../constants/enums/user.enums";
 import { UserModel } from "../models/user.model";
 import { JwtPayload } from "../types/model/user.types";
-import { ForbiddenError, UnauthorizedError } from "../utils/errors";
+import { UnauthorizedError } from "../utils/errors";
 
 export const AUTH_COOKIE_NAME = "chronotask_token";
 export const REFRESH_COOKIE_NAME = "chronotask_refresh_token";
+
+function getCookieBaseOptions() {
+  const isHttps =
+    env.backendUrl.startsWith("https://") ||
+    env.frontendUrl.startsWith("https://");
+  let isCrossOrigin = false;
+  try {
+    isCrossOrigin =
+      new URL(env.frontendUrl).hostname !== new URL(env.backendUrl).hostname;
+  } catch {
+    isCrossOrigin = false;
+  }
+
+  return {
+    httpOnly: true,
+    sameSite: isHttps && isCrossOrigin ? ("none" as const) : ("lax" as const),
+    secure: isHttps,
+    path: "/",
+  };
+}
 
 export function setAuthCookies(
   res: Response,
   accessToken: string,
   refreshToken?: string
 ): void {
-  const baseOptions = {
-    httpOnly: true,
-    sameSite: "lax" as const,
-    secure: env.nodeEnv === "production",
-    path: "/",
-  };
+  const baseOptions = getCookieBaseOptions();
 
   res.cookie(AUTH_COOKIE_NAME, accessToken, {
     ...baseOptions,
@@ -35,12 +50,7 @@ export function setAuthCookies(
 }
 
 export function clearAuthCookies(res: Response): void {
-  const baseOptions = {
-    httpOnly: true,
-    sameSite: "lax" as const,
-    secure: env.nodeEnv === "production",
-    path: "/",
-  };
+  const baseOptions = getCookieBaseOptions();
 
   res.clearCookie(AUTH_COOKIE_NAME, baseOptions);
   res.clearCookie(REFRESH_COOKIE_NAME, baseOptions);
@@ -99,17 +109,7 @@ export async function requireAuth(
 
     const user = await UserModel.findById(decoded.sub).lean();
     if (!user || user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedError("Operator account is unavailable");
-    }
-
-    if (
-      env.allowedOperatorEmail &&
-      user.email.toLowerCase() !== env.allowedOperatorEmail
-    ) {
-      throw new ForbiddenError(
-        "Operator is not authorized for this application",
-        "OPERATOR_FORBIDDEN"
-      );
+      throw new UnauthorizedError("User account is unavailable");
     }
 
     if (shouldRefreshAccessCookie) {

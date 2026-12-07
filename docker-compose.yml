@@ -45,6 +45,7 @@ services:
       REDIS_URL: redis://redis:6379
       FRONTEND_URL: http://localhost:3000
       BACKEND_URL: http://localhost:4000
+      RUN_WORKERS_IN_API: "false"
     depends_on:
       mongodb:
         condition: service_healthy

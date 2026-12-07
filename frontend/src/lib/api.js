@@ -1,6 +1,8 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
+console.log("[Leadgpt] api API_BASE_URL:", API_BASE_URL);
+
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
@@ -25,6 +27,11 @@ async function apiRequest(path, options = {}) {
 }
 
 export const authApi = {
+  signup: (name, email, password) =>
+    apiRequest("/api/v1/auth/signup", {
+      method: "POST",
+      body: JSON.stringify({ name, email, password }),
+    }),
   login: (email, password) =>
     apiRequest("/api/v1/auth/login", {
       method: "POST",
